@@ -1,0 +1,237 @@
+// =============================================================================
+// Ability.layout — TIC Binary-Verified Edition
+// =============================================================================
+// Base: Nenkai/fftivc-nex-layouts @ main
+// =============================================================================
+
+
+table_name|Ability
+set_table_type|SingleKeyed
+set_table_category|SingleKeyed_Localized
+use_base_row_id|true
+
+// Table-level sig (Nenkai): 40 53 48 83 EC ? 48 8B 05 ? ? ? ? 89 CB
+// Resolved bytes (v1.0.0.0): 40 53 48 83 EC 20 48 8B 05 6B 76 0E FB 89 CB
+//   STATUS: CONFIRMED — binary verified
+//   MATCH: 0x148BEC640 (sub_148BEC640, 131 bytes) in .xtext segment
+//   THUNK CHAIN: j_Ability_en_149688D60 (0x1400F72F4) → jmp sub_148BEC640
+//   TABLE ID: 39 (0x27) — NXD Ability table
+//   TABLE GLOBAL: pGUIStringTable
+//   LAZY INIT: sub_1403CE590(pSteamAchievements, 39) → caches into global
+//   ROW LOOKUP: NexSearchRow1K(table_ptr, ability_id) → row pointer
+//   DECOMPILED:
+//     void* sub_148BEC640(uint a1) {
+//       if (!pAbilityTable)
+//         pAbilityTable = sub_1403CE590(pSteamAchievements, 39);
+//       row = NexSearchRow1K(pAbilityTable, a1);
+//       if (!row) return nullptr;
+//       return sub_1403CE30C(row);  // resolve row to data pointer
+//     }
+//   ALSO: j_GetAbilityJpCost (0x14DFDAB10) uses same pattern, returns row[32]
+//         = uint16 at byte offset 0x40 (JpCost fields)
+
+// ─── 0x00: DLC / Distribution Flags ─────────────────────────────────────────
+add_column|DLCFlags|int
+//   STATUS: CONFIRMED (Nenkai)
+//   Controls content gating per DLC/distribution entitlement.
+
+// ─── 0x04: Icon ID ──────────────────────────────────────────────────────────
+add_column|IconId|int
+//   STATUS: CONFIRMED (Nenkai)
+//   ref: 40 53 48 83 EC ? 44 8A 42
+//   ref2: 8B 50 ? E8 ? ? ? ? 49 8B 4D
+//   Index into the ability icon atlas for menu/UI display.
+
+// ─── 0x08: Name (localized string, relative offset) ────────────────────────
+add_column|Name|string|rel
+//   STATUS: CONFIRMED (Nenkai)
+
+// ─── 0x0C: Description (localized string, relative offset) ─────────────────
+add_column|Description|string|rel|-4
+//   STATUS: CONFIRMED (Nenkai)
+
+// ─── 0x10: Unused String (localized string, relative offset) ───────────────────
+add_column|UnusedString10|string|rel|-8
+//   STATUS: VERIFIED 2026-04-24 — empty in all rows, vestigial
+
+// ─── 0x14: Unused Short ────────────────────────────────────────────────────────
+add_column|UnusedShort14|short
+//   STATUS: VERIFIED 2026-04-24 — zero in all rows, dead field
+
+// ─── 0x16–0x19: Noun Form Bytes (Text Grammar Block) ───────────────────────
+add_column|NounFormByte1|byte
+//   STATUS: CONFIRMED — high confidence
+//   ORIGINAL: Unknown16
+//   ref: 8A 48 ? 8A 40 ? 88 43
+//   MATCH: 0x1400F2D0B in getsomerows_1400F2B7C (635 bytes)
+//   EVIDENCE: mov cl, [rax+16h] — loads byte from ability row offset 0x16
+//   CONTEXT: Function handles rows for Item, PoachItem, Ability, CharaSlot,
+//            JobCommand. All share this 4-byte noun form block pattern.
+//            Sequential copies: 0x16 → struct+19, 0x17 → struct+19,
+//            0x18 → struct+1A, 0x19 → next.
+//   PURPOSE: Text rendering grammar — article type, plural form, gender, etc.
+//            Used by the localization system for proper ability name formatting.
+//   Nenkai's note "noun bytes?" was CORRECT.
+
+add_column|NounFormByte2|byte
+//   ORIGINAL: Unknown17
+//   Part of noun form block. See NounFormByte1 evidence.
+
+add_column|NounFormByte3|byte
+//   ORIGINAL: Unknown18
+//   Part of noun form block. See NounFormByte1 evidence.
+
+add_column|NounFormByte4|byte
+//   ORIGINAL: Unknown19
+//   Part of noun form block. See NounFormByte1 evidence.
+
+// ─── 0x1A: Padding ──────────────────────────────────────────────────────────
+add_column|Padding1A|short
+//   STATUS: CONFIRMED padding
+//   ORIGINAL: Unknown1A
+//   Nenkai suspected padding; confirmed by struct alignment between
+//   noun form block (0x16-0x19) and Comment string (0x1C).
+
+// ─── 0x1C: Comment (string) ─────────────────────────────────────────────────
+add_column|Comment|string
+//   STATUS: CONFIRMED (Nenkai)
+
+// ─── 0x20: UI ID ────────────────────────────────────────────────────────────
+add_column|UiId|int
+//   STATUS: CONFIRMED — binary verified
+//   ref: 8B 48 ? 48 8D 43 ? 48 83 63
+//   ref2: E8 ? ? ? ? 8A 0D ? ? ? ? 66 31 0D
+//   MATCH: 0x1402A4FD1 in sub_1402A4F54 (243 bytes)
+//   EVIDENCE: mov ecx, [rax+20h] — reads offset 0x20 after j_Ability_en call.
+//   Feeds into UI gadget text rendering pipeline.
+
+// ─── 0x24: Battle Voice IDs (int array) ─────────────────────────────────────
+add_column|BattleVoiceIds|int[]
+//   STATUS: CONFIRMED — binary verified
+//   ref: 83 78 ? ? 0F 8E ? ? ? ? 4D 85 D2
+//   ref2: 49 03 C2 8B 3C 88
+//   MATCH: 0x140263A8F in sub_1402639EC (520 bytes)
+//   EVIDENCE: cmp dword ptr [rax+28h], 0 — checks array length at offset 0x28.
+//   Note: 0x24 is the array base, 0x28 is the count field.
+//   Array of voice line IDs triggered during battle animations.
+
+// ─── 0x2C: UI ID 2 ──────────────────────────────────────────────────────────
+add_column|UiId2|int
+//   STATUS: CONFIRMED — binary verified
+//   ref: 8B 48 ? 85 C9 74 ? E8 ? ? ? ? 4C 8B C8
+//   MATCH: 0x14029E0F2 in sub_14029E078 (855 bytes)
+//   EVIDENCE: mov ecx, [rax+2Ch]; test ecx, ecx; jz skip; call GetUIRow
+//   Secondary UI row reference. If non-zero, fetches a UI element for
+//   additional ability display (possibly cast bar, charge indicator, etc.)
+
+// ─── 0x30: Slot Color Tint ───────────────────────────────────────────────
+add_column|SlotColorTint|int
+//   STATUS: CONFIRMED — binary verified, deep audit complete
+//   ORIGINAL: Unknown30 / AbilityAlignment
+//   ref: 8B 70 ? 48 8D 15 ? ? ? ? 83 FE
+//   MATCH: 0x1402A358B in sub_1402A31A8 (sole consumer)
+//   CALLED FROM: sub_140131800 → Job Change / Job Detail screen
+//   EVIDENCE:
+//     0x1402A358B: mov  esi, [rax+30h]      ; Load from NXD row
+//     0x1402A3595: cmp  esi, 2              ; Value == 2?
+//     If 2 → "Good" timeline (cyan RGBA 221,244,245,255)
+//     Else → "Bad" timeline (salmon RGBA 241,192,184,255)
+//   CONTEXT: Only visible on Job Detail panel (ffto_job_detail.uib) for
+//   non-standard units (Job ID ≥ 8 = monsters/special). Standard human
+//   jobs skip the JobSp slot display entirely.
+//   174-entry table at unk_140780EA0 indexed by Job ID (*(unit+3)) via
+//   sub_1402745CC and sub_14027310C, stride 49 bytes per entry.
+//   VALUES:
+//     0 = "Bad" (default, 511/512 abilities) — salmon/pink tint
+//     2 = "Good" (only Key 497 "Cannot Enter Water") — cyan/blue tint
+
+// ─── 0x34: Passive Sort Order ─────────────────────────────────────────────
+add_column|PassiveSortOrder|int
+//   STATUS: VERIFIED — NXD data + binary consumer confirmed
+//   ORIGINAL: Unknown34
+//   Value 0 for all 432 action abilities (treated as 999999 by sort).
+//   80 passive abilities have unique multiples of 10 in ranges:
+//   Reaction (1000–1440), Support (2000–2300), Movement (3000–3210).
+//   CONSUMER: sub_14028672C — bubble sort on *(resolvedRow + 0x34).
+//   Reads v32[13] (DWORD idx 13 = byte offset 52 = 0x34).
+//   Sorts ascending, tiebreaks by ability key. 0 → 999999.
+//   CALLED BY: sub_140362C54, sub_140362D04 (equip list builders).
+
+// ─── 0x38: Ability Reaction Voice Type ID ───────────────────────────────────
+add_column|AbilityReactionVoiceTypeId|int
+//   STATUS: VERIFIED 2026-04-24 — data-driven + binary consumer + UI class confirmed
+//   VALUES: 0 (486 abilities, default), 2 (21 abilities: summons/katana/songs/dances),
+//           3 (5 abilities: Raise/Arise/Revive/Squeal/Phoenix Down — revival only)
+//   LOOKUP: Index into AbilityReactionVoiceType NXD table (4 rows, keys 0-3)
+//           Table global: qword_143CD3E38, 12 DWORD columns of voice parameters
+//   CONSUMER: sub_14018CBDC reads v21[3] (= *(resolvedRow + 0x0C), inner struct
+//             offset for NXD column 0x38) and uses it as key for AbilityReactionVoiceType
+//   CALLERS: sub_140187020 (vtable[4], init) / sub_1401884FC (vtable[14], runtime)
+//   UI CLASS: UIAddonFFTOConfig (.?AVUIAddonFFTOConfig@UI@Game@ffto@@)
+//             vtable at off_140708608
+//   SIGNATURE: 44 8B 78 ? 48 8B 05 ? ? ? ? 48 85 C0 75 (match: 0x14018CDF6)
+
+// ─── 0x3C: Ability Animation Type ───────────────────────────────────────────
+add_column|AbilityAnimType|int
+//   STATUS: VERIFIED 2026-04-24 — data + binary + value-2 branch traced
+//   ORIGINAL: Unknown3C
+//   VALUES:
+//     0 (497 abilities): default — normal VFX slot order, all 3 phases play
+//     1 (15 abilities): swaps VFX slots (a1+58744 ↔ a1+58760) in phase 2
+//       → on-body performance animation (sing/dance). All 3 phases play.
+//       Abilities: 7 Bard songs, 7 Dancer dances, Celestial Stasis
+//     2 (0 abilities, fully wired): same swap as 1 in phase 2, BUT in
+//       phase 3 (a2=2) SKIPS sub_1401062D8 call → no impact/projectile anim.
+//       = "self-performance only" mode. Usable by modders.
+//   CONSUMER: sub_140106790 (battle VFX controller, 225 lines)
+//     Phase gate: a2 param (0=init, 1=cast, 2=impact)
+//     Validity: *(a1+58780) >= 0 AND *(a1+58780) & 0xF800 == 0x7000
+//     Ability row via sub_1400F72F4 (6-line accessor)
+//   CALL CHAIN: sub_140106790 ← sub_148624DFC (battle renderer)
+//               ← sub_1400E3DEC ← sub_140214A1C / sub_1402DAAE8
+//   SIGNATURES: 83 78 ? ? 0F 84 ? ? ? ? E9 (match: 0x140106A70)
+//               8B 48 ? B0 ? 83 F9 (match: 0x140106B16)
+
+// ─── 0x40: JP Cost (uint16, little-endian) ───────────────────────────────────
+add_column|JpCost|short
+//   STATUS: VERIFIED 2026-04-25 — resolved as uint16 (community correction by Talcall)
+//   Nenkai's layout incorrectly split this into two byte columns (JpCost1, JpCost2).
+//   Combined: byte[0x41] * 256 + byte[0x40]. Range 0-9999.
+//   VALUES: Cure=50, Holy=600, Flare=1000, Zodiark=9999 (match PSX JP costs exactly)
+//   CONSUMER: sub_140280884 L77 reads LOW BYTE ONLY as uint8:
+//     *(_WORD *)(a2 + 50) = *(unsigned __int8 *)(a1 + 64)
+//     Engine caps at 255 for the combat stat copy. Full uint16 preserved in NXD data.
+//   DISPLAY: Displayed JP learn cost in UI comes from NXD Table 189, not this field.
+//   UI: NumJp/IconJp (learn ability screen via sub_14029F828)
+
+// ─── 0x42: Is Random Damage ─────────────────────────────────────────────────
+add_column|IsRandomDamage|byte
+//   STATUS: VERIFIED 2026-04-25 — full protocol audit
+//   DATA: 506 rows=0, 6 rows=1 (Pummel, Rush, Throw Stone, Cat Scratch, Tail Sweep, Phoenix Down)
+//   CONSUMER 1: sub_140107FA0 L173 — battle action setup
+//     *(_BYTE *)(a1 + 66256) = *(_BYTE *)(sub_1400F72F4() + 66);
+//     Copies NXD byte 0x42 into battle context at offset 0x102D0.
+//   CONSUMER 2: sub_14027FABC L14 — damage randomization formula
+//     result = ((xorshift128_word & 0x7FFF) * battle_context[66]) >> 15) + 1
+//     Returns 1 when IsRandomDamage=0 (fixed), random(1..value+1) when nonzero. Capped at 99.
+//     PRNG state: xmmword_1408DFD58 (xorshift128 algorithm)
+//     Battle context: qword_141864090 + 66
+//   CONSUMER 3: sub_140303200 L52,L63 — damage calculation
+//     Calls sub_14027FABC TWICE per action (two random rolls).
+//     Called from sub_1401F14A0 (battle action execution pipeline).
+
+// ─── 0x43: Is Random Status ─────────────────────────────────────────────────
+add_column|IsRandomStatus|byte
+//   STATUS: VERIFIED 2026-04-25 — full protocol audit
+//   DATA: 507 rows=0, 5 rows=1 (Finishing Touch, Blaster, Mind Blast, Bewitching Gaze, Toot)
+//   ACCESSOR: sub_140107520 (51b) — reads *(j_Ability_en(ability_id & 0x7FF) + 0x43)
+//   CONSUMER 1: sub_140107694 L197/L211 — status application pipeline (2313b)
+//     if (IsRandomStatus) → randomly select ONE status from ability's status pool
+//     else → apply fixed pre-defined status deterministically
+//     Called from sub_140107FA0 (battle action setup)
+//   CONSUMER 2: sub_140107554 L9 — status count setter (event 2786)
+//     if (IsRandomStatus) force a2 = 1 (only apply 1 status from pool)
+//   CONSUMER 3: sub_1401075F4 L9 — status count setter (event 2787)
+//     if (IsRandomStatus) force a2 = 1 (only apply 1 status from pool)
+//   CONSUMER 4: sub_1403001A0 L22 — battle formula reader
+//     Reads *(v8 + 67) from battle context (copied value)
